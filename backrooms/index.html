@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THE BACKROOMS: LEVEL 0 // Mason's Arcade</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body { background: #000; overflow: hidden; font-family: 'Courier New', Courier, monospace; color: #f5e8aa; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+
+    #vhs-scanlines {
+      position: fixed; inset: 0; pointer-events: none; z-index: 5;
+      background:
+        repeating-linear-gradient(0deg, rgba(0,0,0,0.18) 0px, rgba(0,0,0,0.18) 1px, transparent 1px, transparent 3px),
+        radial-gradient(circle, transparent 55%, rgba(0,0,0,0.88) 100%);
+    }
+
+    #static-flash {
+      position: fixed; inset: 0; pointer-events: none; z-index: 6;
+      background: rgba(255, 255, 255, 0);
+      transition: background 0.08s;
+    }
+
+    #danger-vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 6;
+      box-shadow: inset 0 0 140px rgba(190, 0, 0, 0);
+      transition: box-shadow 0.15s;
+    }
+
+    #hud {
+      position: fixed; inset: 0; pointer-events: none; z-index: 10;
+      padding: 22px 28px; display: flex; flex-direction: column; justify-content: space-between;
+      text-shadow: 2px 2px 0px #000, 0 0 8px rgba(0,0,0,0.9);
+    }
+
+    .hud-top { display: flex; justify-content: space-between; align-items: flex-start; font-size: 1.05rem; }
+    .rec-dot { color: #ff3333; font-weight: bold; animation: blink 1s infinite; }
+    @keyframes blink { 50% { opacity: 0.15; } }
+
+    .hud-center-msg {
+      position: fixed; top: 20%; left: 50%; transform: translateX(-50%);
+      font-size: 1.1rem; color: #fff4b8; background: rgba(0,0,0,0.78);
+      padding: 10px 20px; border-left: 3px solid #e6c85c; opacity: 0;
+      transition: opacity 0.3s; pointer-events: none; z-index: 12; text-align: center;
+    }
+
+    .hud-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; }
+    .bars { display: flex; flex-direction: column; gap: 8px; }
+    .bar-box { width: 230px; background: rgba(0,0,0,0.7); border: 1px solid #9c8a44; padding: 4px; }
+    .bar-title { font-size: 0.72rem; margin-bottom: 3px; letter-spacing: 1px; }
+    .bar-fill { height: 9px; width: 100%; transition: width 0.12s; }
+    #hp-fill { background: #4ade80; }
+    #stam-fill { background: #facc15; }
+
+    .inventory-box {
+      background: rgba(0,0,0,0.7); border: 1px solid #9c8a44; padding: 10px 16px;
+      text-align: right; font-size: 0.9rem; line-height: 1.5;
+    }
+
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; width: 5px; height: 5px;
+      background: rgba(255, 250, 215, 0.75); border-radius: 50%;
+      transform: translate(-50%, -50%); pointer-events: none; z-index: 10;
+    }
+
+    #choice-modal {
+      position: fixed; inset: 0; z-index: 25; background: rgba(0, 0, 0, 0.85);
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .choice-card {
+      max-width: 560px; width: 100%; background: #141108; border: 2px solid #c9b052;
+      padding: 26px; box-shadow: 0 0 40px rgba(0,0,0,0.95);
+    }
+    .choice-tag { color: #ff5555; font-size: 0.8rem; letter-spacing: 2px; margin-bottom: 8px; }
+    .choice-card h2 { font-size: 1.35rem; color: #fff2b2; margin-bottom: 12px; }
+    .choice-card p { font-size: 0.98rem; line-height: 1.55; color: #dcd09a; margin-bottom: 20px; }
+    .choice-btns { display: flex; flex-direction: column; gap: 10px; }
+    .choice-btn {
+      background: #241f0e; color: #f7e8a6; border: 1px solid #9c883e;
+      padding: 12px 16px; text-align: left; font-family: inherit; font-size: 0.95rem;
+      cursor: pointer; transition: background 0.15s, border-color 0.15s;
+    }
+    .choice-btn:hover { background: #3d3416; border-color: #ffe680; }
+
+    .screen {
+      position: fixed; inset: 0; z-index: 30; background: radial-gradient(circle, #1c180b 0%, #040301 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px;
+    }
+    .screen h1 { font-size: 2.8rem; letter-spacing: 4px; color: #f7df79; margin-bottom: 12px; text-shadow: 0 0 18px rgba(247,223,121,0.35); }
+    .screen p { max-width: 560px; line-height: 1.6; color: #d6c88d; margin-bottom: 22px; }
+    .controls-panel {
+      background: rgba(0,0,0,0.6); border: 1px solid #6b5e2e; padding: 14px 22px;
+      margin-bottom: 24px; font-size: 0.88rem; line-height: 1.7;
+    }
+    .main-btn {
+      background: #e6c85c; color: #120f05; border: none; padding: 14px 34px;
+      font-family: inherit; font-size: 1.1rem; font-weight: bold; cursor: pointer;
+    }
+    .main-btn:hover { background: #fff0a8; }
+    .arcade-link { margin-top: 16px; color: #a89962; text-decoration: none; font-size: 0.9rem; }
+    .arcade-link:hover { text-decoration: underline; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div id="vhs-scanlines"></div>
+  <div id="static-flash"></div>
+  <div id="danger-vignette"></div>
+  <div id="crosshair"></div>
+  <div id="toast" class="hud-center-msg"></div>
+
+  <div id="hud">
+    <div class="hud-top">
+      <div>
+        <div><span class="rec-dot">● REC</span> &nbsp;<span id="cam-label">CAM-00 // OAK ST.</span></div>
+        <div id="vhs-clock" style="font-size:0.85rem; color:#cfc28a; margin-top:4px;">11:42:08 PM &nbsp;DEC 22 1996</div>
+      </div>
+      <div style="text-align:right;">
+        <div id="objective-text">OBJECTIVE: WALK DOWN THE STREET</div>
+        <div id="elevator-dist" style="font-size:0.85rem; color:#f87171; margin-top:4px;"></div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="bars">
+        <div class="bar-box">
+          <div class="bar-title">HEALTH</div>
+          <div id="hp-fill" class="bar-fill"></div>
+        </div>
+        <div class="bar-box">
+          <div class="bar-title">STAMINA [SHIFT]</div>
+          <div id="stam-fill" class="bar-fill"></div>
+        </div>
+      </div>
+      <div class="inventory-box">
+        <div>ALMOND MILK: <strong id="milk-count">0</strong> &nbsp;[PRESS E TO DRINK]</div>
+        <div id="flash-text">FLASHLIGHT [F]: ON</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="choice-modal" class="hidden">
+    <div class="choice-card">
+      <div class="choice-tag">● TAPE ANOMALY // SURVIVAL DECISION</div>
+      <h2 id="choice-title">Anomalous Event</h2>
+      <p id="choice-desc">Make your choice carefully.</p>
+      <div id="choice-buttons" class="choice-btns"></div>
+    </div>
+  </div>
+
+  <div id="start-screen" class="screen">
+    <h1>THE BACKROOMS</h1>
+    <p>Walk home down the street—until you noclip into <strong>Level 0</strong>. Survive the <strong>Bacteria</strong>, drink <strong>Almond Milk</strong> to heal, power up the exit, and make the right choices to reach the <strong>Elevator</strong>.</p>
+    <div class="controls-panel">
+      <strong>WASD</strong> — Walk &nbsp;|&nbsp; <strong>MOUSE</strong> — Look &nbsp;|&nbsp; <strong>SHIFT</strong> — Sprint<br>
+      <strong>E</strong> — Drink Almond Milk (+40 HP & Full Stamina) &nbsp;|&nbsp; <strong>F</strong> — Flashlight
+    </div>
+    <button id="start-btn" class="main-btn">START TAPE</button>
+    <a class="arcade-link" href="../index.html">← Back to Mason's Arcade</a>
+  </div>
+
+  <div id="end-screen" class="screen hidden">
+    <h1 id="end-title">TAPE CORRUPTED</h1>
+    <p id="end-desc">The Bacteria caught you in Level 0.</p>
+    <button id="restart-btn" class="main-btn">REWIND TAPE</button>
+    <a class="arcade-link" href="../index.html">← Back to Mason's Arcade</a>
+  </div>
+
+  <script src="https://cloudflare.com"></script>
+  <script>
+    function makeWallpaperTex() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#cbb659'; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = 'rgba(148, 125, 38, 0.28)';
+      for (let x = 0; x < 256; x += 32) ctx.fillRect(x, 0, 10, 256);
+      ctx.strokeStyle = 'rgba(125, 104, 28, 0.35)'; ctx.lineWidth = 2;
+      for (let y = 16; y < 256; y += 64) {
+        for (let x = 16; x < 256; x += 64) {
+          ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.lineTo(x + 10, y);
+          ctx.lineTo(x, y + 12); ctx.lineTo(x - 10, y); ctx.closePath(); ctx.stroke();
+        }
+      }
+      for (let i = 0; i < 3000; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,210,0.04)';
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+      }
+      ctx.fillStyle = '#665426'; ctx.fillRect(0, 238, 256, 18);
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+    }
+
+    function makeCarpetTex() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#8c7a38'; ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 10000; i++) {
+        const r = Math.random();
+        ctx.fillStyle = r < 0.33 ? '#73632a' : (r < 0.66 ? '#9c8942' : '#5e501f');
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+      }
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(48, 48); return t;
+    }
+
+    function makeCeilingTex() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#b5a874'; ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#736943'; ctx.lineWidth = 4;
+      ctx.strokeRect(0, 0, 128, 128); ctx.strokeRect(128, 0, 128, 128);
+      ctx.strokeRect(0, 128, 128, 128); ctx.strokeRect(128, 128, 128, 128);
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(48, 48); return t;
+    }
+
+    let audioCtx, humGain;
+    function initAudio() {
+Use code with caution.
+if (audioCtx) return;
+audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator();
+humGain = audioCtx.createGain();
+o1.type = 'sawtooth'; o1.frequency.value = 60;
+o2.type = 'sine'; o2.frequency.value = 120;
+humGain.gain.value = 0.0;
+o1.connect(humGain); o2.connect(humGain); humGain.connect(audioCtx.destination);
+o1.start(); o2.start();
+}
+function playTone(freq1, freq2, dur, type = 'triangle', vol = 0.1) {
+if (!audioCtx) return;
+const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+o.type = type; o.frequency.setValueAtTime(freq1, audioCtx.currentTime);
+o.frequency.exponentialRampToValueAtTime(freq2, audioCtx.currentTime + dur);
+g.gain.setValueAtTime(vol, audioCtx.currentTime);
+g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur + 0.02);
+}
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 75);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+document.body.appendChild(renderer.domElement);
+const ambientLight = new THREE.AmbientLight(0x99aacc, 0.45);
+scene.add(ambientLight);
+const flashlight = new THREE.SpotLight(0xfff8dc, 2.3, 28, Math.PI / 4, 0.45, 1.1);
+flashlight.target.position.set(0, 0, -1);
+camera.add(flashlight); camera.add(flashlight.target);
+scene.add(camera);
+const streetGroup = new THREE.Group();
+const backroomsGroup = new THREE.Group();
+backroomsGroup.visible = false;
+scene.add(streetGroup, backroomsGroup);
+const road = new THREE.Mesh(
+new THREE.PlaneGeometry(14, 90),
+new THREE.MeshStandardMaterial({ color: 0x1b1d24, roughness: 0.9 })
+);
+road.rotation.x = -Math.PI / 2; road.position.z = -30;
+streetGroup.add(road);
+const sidewalkL = new THREE.Mesh(new THREE.BoxGeometry(5, 0.25, 90), new THREE.MeshStandardMaterial({ color: 0x3b3e47 }));
+sidewalkL.position.set(-8.5, 0.12, -30);
+const sidewalkR = sidewalkL.clone(); sidewalkR.position.x = 8.5;
+streetGroup.add(sidewalkL, sidewalkR);
+for (let z = 0; z > -70; z -= 14) {
+const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 6), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+pole.position.set(-6.5, 3, z);
+const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.25), new THREE.MeshBasicMaterial({ color: 0xffe6a3 }));
+bulb.position.set(-5.8, 5.8, z);
+const sLight = new THREE.PointLight(0xffdf8e, 1.2, 16);
+sLight.position.set(-5.8, 5.5, z);
+streetGroup.add(pole, bulb, sLight);
+const bldgL = new THREE.Mesh(new THREE.BoxGeometry(8, 14, 11), new THREE.MeshStandardMaterial({ color: 0x12141c }));
+bldgL.position.set(-14, 7, z);
+const bldgR = bldgL.clone(); bldgR.position.x = 14;
+streetGroup.add(bldgL, bldgR);
+}
+const noclipPatch = new THREE.Mesh(
+new THREE.PlaneGeometry(3.2, 3.2),
+new THREE.MeshBasicMaterial({ color: 0x050505 })
+);
+noclipPatch.rotation.x = -Math.PI / 2;
+noclipPatch.position.set(-8.5, 0.27, -18);
+streetGroup.add(noclipPatch);
+const SIZE = 29;
+const CELL = 4.5;
+const WALL_H = 4.0;
+const grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(1));
+function carveMaze(cx, cz) {
+grid[cz][cx] = 0;
+const dirs = [[0, -2], [2, 0], [0, 2], [-2, 0]].sort(() => Math.random() - 0.5);
+for (const [dx, dz] of dirs) {
+const nx = cx + dx, nz = cz + dz;
+if (nx > 0 && nx < SIZE - 1 && nz > 0 && nz < SIZE - 1 && grid[nz][nx] === 1) {
+grid[cz + dz / 2][cx + dx / 2] = 0;
+carveMaze(nx, nz);
+}
+}
+}
+carveMaze(1, 1);
+for (let z = 6; z <= 10; z++) for (let x = 6; x <= 10; x++) grid[z][x] = (x % 2 === 0 && z % 2 === 0) ? 1 : 0;
+for (let z = 18; z <= 22; z++) for (let x = 16; x <= 20; x++) grid[z][x] = (x % 2 === 0 && z % 2 === 0) ? 1 : 0;
+const elevGX = SIZE - 2, elevGZ = SIZE - 2;
+grid[elevGZ][elevGX] = 0; grid[elevGZ][elevGX - 1] = 0; grid[elevGZ - 1][elevGX] = 0;
+const mapWorldSize = SIZE * CELL;
+const floorMesh = new THREE.Mesh(
+new THREE.PlaneGeometry(mapWorldSize, mapWorldSize),
+new THREE.MeshStandardMaterial({ map: makeCarpetTex(), roughness: 0.95 })
+);
+floorMesh.rotation.x = -Math.PI / 2;
+floorMesh.position.set(mapWorldSize / 2 - CELL / 2, 0, mapWorldSize / 2 - CELL / 2);
+backroomsGroup.add(floorMesh);
+const ceilMesh = new THREE.Mesh(
+new THREE.PlaneGeometry(mapWorldSize, mapWorldSize),
+new THREE.MeshStandardMaterial({ map: makeCeilingTex(), roughness: 0.9 })
+);
+ceilMesh.rotation.x = Math.PI / 2;
+ceilMesh.position.set(mapWorldSize / 2 - CELL / 2, WALL_H, mapWorldSize / 2 - CELL / 2);
+backroomsGroup.add(ceilMesh);
+const wallGeo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
+const wallMat = new THREE.MeshStandardMaterial({ map: makeWallpaperTex(), roughness: 0.85 });
+const panelGeo = new THREE.PlaneGeometry(1.5, 0.75);
+const panelMat = new THREE.MeshBasicMaterial({ color: 0xfffbe0 });
+const milkPickups = [];
+const choiceTriggers = [];
+const flickerLights = [];
+const openCells = [];
+for (let z = 0; z < SIZE; z++) {
+for (let x = 0; x < SIZE; x++) {
+const wx = x * CELL, wz = z * CELL;
+if (grid[z][x] === 1) {
+const w = new THREE.Mesh(wallGeo, wallMat);
+w.position.set(wx, WALL_H / 2, wz);
+backroomsGroup.add(w);
+} else {
+if (x > 3 && z > 3 && (x < elevGX - 2 || z < elevGZ - 2)) {
+openCells.push({ x: wx, z: wz });
+}
+if ((x + z) % 2 === 0) {
+const panel = new THREE.Mesh(panelGeo, panelMat);
+panel.rotation.x = Math.PI / 2;
+panel.position.set(wx, WALL_H - 0.02, wz);
+backroomsGroup.add(panel);
+if ((x * z) % 6 === 0) {
+const pl = new THREE.PointLight(0xfff2b2, 0.9, 13);
+pl.position.set(wx, WALL_H - 0.4, wz);
+backroomsGroup.add(pl);
+if (Math.random() < 0.25) flickerLights.push(pl);
+}
+}
+if ((x > 3 || z > 3) && Math.random() < 0.045 && milkPickups.length < 10) {
+const bottle = new THREE.Group();
+const body = new THREE.Mesh(
+new THREE.CylinderGeometry(0.14, 0.16, 0.42, 10),
+new THREE.MeshStandardMaterial({ color: 0xf5f5dc, emissive: 0x3b3518 })
+);
+const cap = new THREE.Mesh(
+new THREE.CylinderGeometry(0.08, 0.08, 0.08, 10),
+new THREE.MeshStandardMaterial({ color: 0x3b82f6 })
+);
+cap.position.y = 0.24;
+const glow = new THREE.PointLight(0xfff2a6, 0.6, 3.5);
+bottle.add(body, cap, glow);
+bottle.position.set(wx, 0.95, wz);
+backroomsGroup.add(bottle);
+milkPickups.push(bottle);
+}
+}
+}
+}
+openCells.sort(() => Math.random() - 0.5);
+for (let i = 0; i < 7 && i < openCells.length; i++) {
+const cell = openCells[i];
+const marker = new THREE.Mesh(
+new THREE.RingGeometry(0.35, 0.5, 16),
+new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.35 })
+);
+marker.rotation.x = -Math.PI / 2;
+marker.position.set(cell.x, 0.03, cell.z);
+backroomsGroup.add(marker);
+choiceTriggers.push({ pos: new THREE.Vector3(cell.x, 1.7, cell.z), used: false, isFinalGate: false, marker });
+}
+choiceTriggers.push({
+pos: new THREE.Vector3((elevGX - 1) * CELL, 1.7, (elevGZ - 1) * CELL),
+used: false,
+isFinalGate: true,
+marker: null
+});
+const elevatorPos = new THREE.Vector3(elevGX * CELL, 0, elevGZ * CELL);
+const elevatorGroup = new THREE.Group();
+const elevFrame = new THREE.Mesh(
+new THREE.BoxGeometry(2.8, 3.4, 2.8),
+new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 })
+);
+elevFrame.position.y = 1.7;
+const elevDoors = new THREE.Mesh(
+new THREE.PlaneGeometry(1.9, 2.7),
+new THREE.MeshStandardMaterial({ color: 0x64748b, emissive: 0x450a0a, metalness: 0.8 })
+);
+elevDoors.position.set(0, 1.4, -1.42);
+const elevSign = new THREE.Mesh(
+new THREE.BoxGeometry(1.1, 0.32, 0.15),
+new THREE.MeshBasicMaterial({ color: 0xef4444 })
+);
+elevSign.position.set(0, 3.0, -1.42);
+const elevLight = new THREE.PointLight(0xef4444, 1.8, 12);
+elevLight.position.set(0, 2.8, -2.0);
+elevatorGroup.add(elevFrame, elevDoors, elevSign, elevLight);
+elevatorGroup.position.copy(elevatorPos);
+backroomsGroup.add(elevatorGroup);
+const bacteria = new THREE.Group();
+const bacMat = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.3 });
+const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 2.3, 7), bacMat);
+spine.position.y = 1.65;
+const ribCage = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.04, 6, 10), bacMat);
+ribCage.position.y = 2.2; ribCage.rotation.x = Math.PI / 2.3;
+const bacHead = new THREE.Mesh(new THREE.DodecahedronGeometry(0.26, 1), bacMat);
+bacHead.scale.set(0.85, 1.35, 0.9);
+bacHead.position.y = 3.05;
+const limbGeo = new THREE.CylinderGeometry(0.03, 0.025, 2.1, 6);
+const leftArm = new THREE.Mesh(limbGeo, bacMat);
+leftArm.position.set(-0.34, 1.75, 0.12); leftArm.rotation.z = 0.16; leftArm.rotation.x = -0.25;
+const rightArm = new THREE.Mesh(limbGeo, bacMat);
+rightArm.position.set(0.34, 1.75, 0.12); rightArm.rotation.z = -0.16; rightArm.rotation.x = -0.25;
+const legGeo = new THREE.CylinderGeometry(0.035, 0.025, 1.5, 6);
+const leftLeg = new THREE.Mesh(legGeo, bacMat); leftLeg.position.set(-0.16, 0.75, 0);
+const rightLeg = new THREE.Mesh(legGeo, bacMat); rightLeg.position.set(0.16, 0.75, 0);
+bacteria.add(spine, ribCage, bacHead, leftArm, rightArm, leftLeg, rightLeg);
+bacteria.position.set(13 * CELL, 0, 13 * CELL);
+backroomsGroup.add(bacteria);
+let elevatorPowered = false;
+let bacteriaSpeedBonus = 0;
+function powerUpElevator() {
+elevatorPowered = true;
+elevDoors.material.emissive.setHex(0x14532d);
+elevSign.material.color.setHex(0x22c55e);
+elevLight.color.setHex(0x4ade80);
+playTone(320, 640, 0.4, 'sine', 0.18);
+}
+const CHOICES = [
+{
+title: "Rusted Elevator Power Relay",
+desc: "Thick copper cables run out of the floor into an auxiliary elevator generator. Sparks jump from the switch.",
+options: [
+{ text: "Hotwire the generator to power the Elevator", effect: () => {
+powerUpElevator();
+showToast("ELEVATOR POWERED ON! GET TO THE GREEN DOORS!");
+}},
+{ text: "Too dangerous — back away slowly", effect: () => {
+showToast("The elevator remains unpowered...");
+}}
+]
+},
+{
+title: "Distorted Voice Around the Corner",
+desc: "A voice mimicking someone you know calls out 'Hello? Is someone there?' from a pitch-black side hallway.",
+options: [
+{ text: "Call back and step into the dark hall", effect: () => {
+damagePlayer(35);
+bacteriaSpeedBonus += 0.35;
+showToast("IT MIMICKED YOU — -35 HP & BACTERIA ENRAGED!");
+}},
+{ text: "Stay quiet and sprint away immediately", effect: () => {
+stamina = Math.max(15, stamina - 35);
+showToast("You escaped the mimic safely.");
+}}
+]
+},
+{
+title: "Heavy Footsteps Echoing Ahead",
+desc: "Loud metallic shrieks and rapid footsteps echo around the next corner. Something is right there.",
+options: [
+{ text: "Kill your flashlight and crouch behind a pillar", effect: () => {
+flashlight.visible = false;
+document.getElementById('flash-text').textContent = 'FLASHLIGHT [F]: OFF';
+bacteria.position.set(2 * CELL, 0, 2 * CELL);
+showToast("It walked right past you in the dark!");
+}},
+{ text: "Keep your light on and make a break for it", effect: () => {
+damagePlayer(25);
+showToast("IT SPOTTED YOUR BEAM — -25 HP!");
+}}
+]
+},
+{
+title: "Abandoned A-Sync Hazmat Pack",
+desc: "You spot a torn yellow hazmat bag leaning against a damp pillar with an emergency flare and supplies.",
+options: [
+{ text: "Search the bag thoroughly", effect: () => {
+almondMilk += 2;
+powerUpElevator();
+updateHUD();
+showToast("Found 2 Almond Milks + Remote Elevator Key!");
+}},
+{ text: "Grab one bottle and run", effect: () => {
+almondMilk += 1;
+updateHUD();
+showToast("Grabbed 1 Almond Milk!");
+}}
+]
+},
+{
+title: "Humming Electrical Breaker Box",
+desc: "An industrial breaker panel buzzes loudly on the yellow wallpaper. A label reads: 'SECTOR 0 LIFT'.",
+options: [
+{ text: "Pull the main lever", effect: () => {
+powerUpElevator();
+if (Math.random() < 0.45) {
+damagePlayer(20);
+showToast("ELEVATOR POWERED — BUT YOU TOOK -20 HP SHOCK!");
+} else {
+showToast("CLEAN SURGE — ELEVATOR IS NOW ONLINE!");
+}
+}},
+{ text: "Leave the breaker alone", effect: () => { showToast("You walked past the breaker."); } }
+]
+},
+{
+title: "Unlabeled Glass Bottle on the Carpet",
+desc: "A dusty glass bottle sits under a flickering light. It smells faintly of sweet almonds—or bleach.",
+options: [
+{ text: "Drink it to recover strength", effect: () => {
+if (Math.random() > 0.45) {
+health = Math.min(100, health + 50);
+stamina = 100;
+updateHUD();
+showToast("PURE ALMOND WATER! +50 HP & FULL STAMINA!");
+} else {
+damagePlayer(30);
+showToast("TAINTED LIQUID! -30 HP!");
+}
+}},
+{ text: "Don't risk it", effect: () => { showToast("You left the bottle behind."); } }
+]
+},
+{
+title: "Hollow Wall Panel",
+desc: "One section of wallpaper is peeling back, revealing a narrow maintenance crawlspace.",
+options: [
+{ text: "Crawl through the walls to lose the Bacteria", effect: () => {
+bacteria.position.set(1 * CELL, 0, (SIZE - 2) * CELL);
+bacteriaSpeedBonus = Math.max(0, bacteriaSpeedBonus - 0.3);
+showToast("You lost the entity inside the walls!");
+}},
+{ text: "Stay in the main hallway", effect: () => { showToast("You stayed on the main path."); } }
+]
+}
+];
+const ELEVATOR_FINAL_CHOICE = {
+title: "ELEVATOR THRESHOLD // FINAL DECISION",
+desc: "You made it to the Service Elevator! The Bacteria is shrieking down the corridor behind you, and the call button is jammed.",
+options: [
+{ text: "Use the emergency manual crank quietly", effect: () => {
+powerUpElevator();
+showToast("DOORS OPEN — STEP INSIDE THE ELEVATOR NOW!");
+}},
+{ text: "Pry the metal doors open with brute force", effect: () => {
+if (stamina >= 35 || health > 40) {
+powerUpElevator();
+bacteria.position.set((elevGX - 3) * CELL, 0, (elevGZ - 3) * CELL);
+bacteriaSpeedBonus += 0.8;
+showToast("DOORS FORCED OPEN — IT HEARD YOU! RUN INSIDE!");
+} else {
+damagePlayer(100);
+}
+}}
+]
+};
+let gameState = 'MENU';
+let cutsceneTimer = 0;
+let health = 100, stamina = 100, almondMilk = 1;
+let yaw = 0, pitch = 0, stepTimer = 0;
+const keys = {};
+function showToast(msg) {
+const el = document.getElementById('toast');
+el.textContent = msg; el.style.opacity = '1';
+clearTimeout(el._t);
+el._t = setTimeout(() => el.style.opacity = '0', 3600);
+}
+function updateHUD() {
+document.getElementById('hp-fill').style.width = ${Math.max(0, health)}%;
+document.getElementById('stam-fill').style.width = ${Math.max(0, stamina)}%;
+document.getElementById('milk-count').textContent = almondMilk;
+}
+function damagePlayer(amt) {
+health -= amt;
+updateHUD();
+playTone(130, 42, 0.45, 'sawtooth', 0.25);
+document.getElementById('static-flash').style.background = 'rgba(255,40,40,0.35)';
+setTimeout(() => document.getElementById('static-flash').style.background = 'rgba(255,255,255,0)', 140);
+if (health <= 0) finishGame(false);
+}
+function drinkAlmondMilk() {
+if (almondMilk <= 0 || (health >= 100 && stamina >= 95)) return;
+almondMilk--;
+health = Math.min(100, health + 40);
+stamina = 100;
+updateHUD();
+playTone(440, 680, 0.25, 'sine', 0.14);
+showToast("DRANK ALMOND MILK (+40 HP & FULL STAMINA)");
+}
+function triggerChoice(triggerObj) {
+triggerObj.used = true;
+if (triggerObj.marker) triggerObj.marker.visible = false;
+gameState = 'CHOICE';
+document.exitPointerLock();
+const data = triggerObj.isFinalGate
+? ELEVATOR_FINAL_CHOICE
+: CHOICES[Math.floor(Math.random() * CHOICES.length)];
+document.getElementById('choice-title').textContent = data.title;
+document.getElementById('choice-desc').textContent = data.desc;
+const btnWrap = document.getElementById('choice-buttons');
+btnWrap.innerHTML = '';
+data.options.forEach(opt => {
+const b = document.createElement('button');
+b.className = 'choice-btn';
+b.textContent = > ${opt.text};
+b.onclick = () => {
+document.getElementById('choice-modal').classList.add('hidden');
+opt.effect();
+if (health > 0) {
+gameState = 'PLAYING';
+renderer.domElement.requestPointerLock();
+}
+};
+btnWrap.appendChild(b);
+});
+document.getElementById('choice-modal').classList.remove('hidden');
+}
+function startCutscene() {
+gameState = 'CUTSCENE';
+cutsceneTimer = 0;
+health = 100; stamina = 100; almondMilk = 1;
+elevatorPowered = false;
+bacteriaSpeedBonus = 0;
+updateHUD();
+streetGroup.visible = true;
+backroomsGroup.visible = false;
+scene.background = new THREE.Color(0x090c14);
+scene.fog = new THREE.FogExp2(0x090c14, 0.032);
+ambientLight.color.setHex(0x8fa8cc); ambientLight.intensity = 0.5;
+if (humGain) humGain.gain.value = 0;
+camera.position.set(-8.5, 1.85, -4);
+yaw = 0; pitch = -0.05;
+document.getElementById('cam-label').textContent = 'CAM-00 // OAK ST. (11:42 PM)';
+document.getElementById('objective-text').textContent = 'WALKING HOME...';
+document.getElementById('elevator-dist').textContent = '';
+showToast("Walking down Oak Street...");
+}
+function enterBackrooms() {
+gameState = 'PLAYING';
+streetGroup.visible = false;
+backroomsGroup.visible = true;
+scene.background = new THREE.Color(0x1f1b0d);
+scene.fog = new THREE.FogExp2(0x1f1b0d, 0.046);
+ambientLight.color.setHex(0xfff2bd); ambientLight.intensity = 0.36;
+if (humGain) humGain.gain.value = 0.028;
+camera.position.set(1 * CELL, 1.75, 1 * CELL);
+yaw = -Math.PI / 2; pitch = 0;
+bacteria.position.set(13 * CELL, 0, 13 * CELL);
+elevDoors.material.emissive.setHex(0x450a0a);
+elevSign.material.color.setHex(0xef4444);
+elevLight.color.setHex(0xef4444);
+milkPickups.forEach(m => m.visible = true);
+choiceTriggers.forEach(c => {
+c.used = false;
+if (c.marker) c.marker.visible = true;
+});
+document.getElementById('cam-label').textContent = 'CAM-01 // LEVEL 0 (THE LOBBY)';
+document.getElementById('objective-text').textContent = 'POWER & REACH THE ELEVATOR';
+showToast("YOU NOCLIPPED INTO LEVEL 0. SURVIVE & REACH THE ELEVATOR.");
+}
+function finishGame(won) {
+gameState = 'END';
+document.exitPointerLock();
+if (humGain) humGain.gain.value = 0;
+document.getElementById('end-title').textContent = won ? 'ESCAPED LEVEL 0' : 'SIGNAL LOST';
+document.getElementById('end-title').style.color = won ? '#4ade80' : '#ff4444';
+document.getElementById('end-desc').textContent = won
+? 'Your survival choices paid off—you powered the elevator and escaped The Lobby.'
+: 'The Bacteria entity caught you in the endless yellow halls.';
+document.getElementById('end-screen').classList.remove('hidden');
+}
+function canMove(nx, nz, r = 0.6) {
+const pts = [[nx - r, nz - r], [nx + r, nz - r], [nx - r, nz + r], [nx + r, nz + r]];
+for (const [px, pz] of pts) {
+const gx = Math.round(px / CELL), gz = Math.round(pz / CELL);
+if (!grid[gz] || grid[gz][gx] === 1) return false;
+}
+return true;
+}
+document.addEventListener('keydown', e => {
+keys[e.code] = true;
+if (e.code === 'KeyE' && gameState === 'PLAYING') drinkAlmondMilk();
+if (e.code === 'KeyF' && gameState === 'PLAYING') {
+flashlight.visible = !flashlight.visible;
+document.getElementById('flash-text').textContent = FLASHLIGHT [F]: ${flashlight.visible ? 'ON' : 'OFF'};
+}
+});
+document.addEventListener('keyup', e => keys[e.code] = false);
+document.addEventListener('mousemove', e => {
+if (gameState !== 'PLAYING' || document.pointerLockElement !== renderer.domElement) return;
+yaw -= e.movementX * 0.0022;
+pitch = Math.max(-Math.PI / 2.3, Math.min(Math.PI / 2.3, pitch - e.movementY * 0.0022));
+});
+document.getElementById('start-btn').onclick = () => {
+initAudio();
+document.getElementById('start-screen').classList.add('hidden');
+renderer.domElement.requestPointerLock();
+startCutscene();
+};
+document.getElementById('restart-btn').onclick = () => {
+document.getElementById('end-screen').classList.add('hidden');
+renderer.domElement.requestPointerLock();
+elevatorPowered = false;
+bacteriaSpeedBonus = 0;
+health = 100; stamina = 100; almondMilk = 1;
+updateHUD();
+enterBackrooms();
+};
+window.addEventListener('resize', () => {
+camera.aspect = window.innerWidth / window.innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(window.innerWidth, window.innerHeight);
+});
+const clock = new THREE.Clock();
+function animate() {
+requestAnimationFrame(animate);
+const dt = Math.min(clock.getDelta(), 0.05);
+const t = clock.getElapsedTime();
+const secs = Math.floor(t) % 60;
+document.getElementById('vhs-clock').textContent = 11:42:${String(secs).padStart(2, '0')} PM  DEC 22 1996;
+if (gameState === 'CUTSCENE') {
+cutsceneTimer += dt;
+camera.rotation.order = 'YXZ';
+if (cutsceneTimer < 4.2) {
+camera.position.z -= 3.3 * dt;
+camera.position.y = 1.85 + Math.sin(cutsceneTimer * 9) * 0.06;
+camera.rotation.y = Math.sin(cutsceneTimer * 1.4) * 0.12;
+camera.rotation.x = -0.05;
+if (Math.floor(cutsceneTimer * 2.2) !== Math.floor((cutsceneTimer - dt) * 2.2)) {
+playTone(85, 35, 0.09, 'triangle', 0.07);
+}
+} else if (cutsceneTimer < 5.6) {
+camera.position.y -= 14 * dt;
+camera.rotation.x += 2.2 * dt;
+camera.rotation.z = Math.sin(cutsceneTimer * 40) * 0.25;
+document.getElementById('static-flash').style.background = rgba(255,255,255,${Math.random() * 0.55});
+if (cutsceneTimer - dt < 4.2) playTone(180, 30, 0.9, 'sawtooth', 0.22);
+} else {
+camera.rotation.z = 0;
+document.getElementById('static-flash').style.background = 'rgba(255,255,255,0)';
+enterBackrooms();
+}
+}
+if (gameState === 'PLAYING') {
+camera.rotation.order = 'YXZ';
+camera.rotation.y = yaw;
+camera.rotation.x = pitch;
+flickerLights.forEach((l, i) => {
+l.intensity = Math.sin(t * 26 + i) > 0.86 ? 0.15 : 0.9;
+});
+milkPickups.forEach(m => {
+if (!m.visible) return;
+m.rotation.y += dt * 2;
+m.position.y = 0.95 + Math.sin(t * 3) * 0.07;
+if (camera.position.distanceTo(m.position) < 1.6) {
+m.visible = false;
+almondMilk++;
+updateHUD();
+playTone(520, 760, 0.2, 'sine', 0.12);
+showToast("PICKED UP ALMOND MILK [PRESS E TO HEAL]");
+}
+});
+for (const c of choiceTriggers) {
+if (!c.used && camera.position.distanceTo(c.pos) < 2.3) {
+triggerChoice(c);
+break;
+}
+}
+const sprinting = (keys['ShiftLeft'] || keys['ShiftRight']) && stamina > 5;
+const speed = sprinting ? 6.8 : 3.9;
+let fwd = 0, right = 0;
+if (keys['KeyW'] || keys['ArrowUp']) fwd += 1;
+if (keys['KeyS'] || keys['ArrowDown']) fwd -= 1;
+if (keys['KeyD'] || keys['ArrowRight']) right += 1;
+if (keys['KeyA'] || keys['ArrowLeft']) right -= 1;
+if (fwd !== 0 || right !== 0) {
+const dx = -Math.sin(yaw) * fwd + Math.cos(yaw) * right;
+const dz = -Math.cos(yaw) * fwd - Math.sin(yaw) * right;
+const len = Math.hypot(dx, dz);
+const vx = (dx / len) * speed * dt;
+const vz = (dz / len) * speed * dt;
+if (canMove(camera.position.x + vx, camera.position.z)) camera.position.x += vx;
+if (canMove(camera.position.x, camera.position.z + vz)) camera.position.z += vz;
+camera.position.y = 1.75 + Math.sin(t * (sprinting ? 14 : 9)) * 0.06;
+stepTimer += dt * (sprinting ? 1.6 : 1.0);
+if (stepTimer > 0.44) { playTone(95, 32, 0.08, 'triangle', 0.07); stepTimer = 0; }
+if (sprinting) stamina = Math.max(0, stamina - 25 * dt);
+} else {
+camera.position.y += (1.75 - camera.position.y) * 0.15;
+}
+if (!sprinting) stamina = Math.min(100, stamina + 15 * dt);
+updateHUD();
+const elevDist = Math.round(camera.position.distanceTo(elevatorPos));
+const distEl = document.getElementById('elevator-dist');
+distEl.textContent = ELEVATOR: ${elevDist}m AWAY [${elevatorPowered ? 'ONLINE' : 'UNPOWERED'}];
+distEl.style.color = elevatorPowered ? '#4ade80' : '#f87171';
+if (elevDist < 2.7) {
+if (elevatorPowered) {
+finishGame(true);
+} else {
+showToast("ELEVATOR LOCKED — MAKE CHOICES TO RESTORE POWER!");
+}
+}
+const toPlayer = new THREE.Vector3().subVectors(camera.position, bacteria.position);
+toPlayer.y = 0;
+const bDist = toPlayer.length();
+toPlayer.normalize();
+const bSpeed = (bDist < 16 ? 3.85 : 2.5) + bacteriaSpeedBonus;
+const bx = toPlayer.x * bSpeed * dt;
+const bz = toPlayer.z * bSpeed * dt;
+if (canMove(bacteria.position.x + bx, bacteria.position.z, 0.45)) bacteria.position.x += bx;
+if (canMove(bacteria.position.x, bacteria.position.z + bz, 0.45)) bacteria.position.z += bz;
+bacteria.lookAt(camera.position.x, 0, camera.position.z);
+leftArm.rotation.x = -0.25 + Math.sin(t * 9) * 0.3;
+rightArm.rotation.x = -0.25 - Math.sin(t * 9) * 0.3;
+leftLeg.rotation.x = Math.sin(t * 9) * 0.35;
+rightLeg.rotation.x = -Math.sin(t * 9) * 0.35;
+const danger = Math.max(0, Math.min(0.9, (14 - bDist) / 14));
+document.getElementById('danger-vignette').style.boxShadow = inset 0 0 140px rgba(200, 0, 0, ${danger});
+if (bDist < 10 && Math.random() < danger * 0.25) {
+document.getElementById('static-flash').style.background = rgba(255,255,255,${danger * 0.18});
+} else {
+document.getElementById('static-flash').style.background = 'rgba(255,255,255,0)';
+}
+if (bDist < 1.35) {
+playTone(150, 35, 0.9, 'sawtooth', 0.3);
+finishGame(false);
+}
+}
+renderer.render(scene, camera);
+}
+animate();
+
+
+
+### Quick Reminder on Where to Paste It
+1. Click **`<> Code`** at the top-left of your **`Masonsarcade.com`** GitHub page.
+2. Click **`Add file`** > **`Create new file`**.
+3. Type **`backrooms/index.html`** in the filename box, paste the code above, and click **`Commit changes`**.
+
+<FollowUp>
+Once you save it and click **Play Now** on your site, let me know how the street noclip cutscene and Level 0 look!
+</FollowUp>
