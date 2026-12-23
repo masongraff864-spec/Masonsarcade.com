@@ -237,6 +237,9 @@ function loop(now){requestAnimationFrame(loop);var dt=Math.min((now-last)/1000,.
     drawBuf(bMon,texBlack,mx,0,mz,Math.atan2(px-mx,pz-mz),0);
 milks.forEach(function(m){if(!m.t)drawBuf(bMilk,texMilk,m.x,0.3+Math.sin(now/300)*0.08,m.z,now/500,0);});
 }
+</script>
+</body>
+</html>                   
 }
 requestAnimationFrame(loop);
     
